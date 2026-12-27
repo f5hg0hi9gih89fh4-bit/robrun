@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ROB RUN — Симулятор Ограблений</title>
+<style>
+  :root {
+    --bg: #0e1015;
+    --panel: #161922;
+    --card: #1e222d;
+    --border: #2d3343;
+    --yellow: #f5b942;
+    --green: #2ecc71;
+    --red: #e74c3c;
+    --blue: #3498db;
+    --purple: #9b59b6;
+    --text: #ffffff;
+    --muted: #9aa0b3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; user-select: none; }
+
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  #topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  #topbar .logo {
+    font-size: 20px; font-weight: 900; letter-spacing: 2px;
+    color: var(--text);
+  }
+  #topbar .logo span {
+    background: var(--yellow); color: #000; padding: 2px 8px; border-radius: 4px;
+  }
+  .stat-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .stat-pill .label { color: var(--muted); font-size: 9px; text-transform: uppercase; }
+  .stat-pill .val { font-size: 15px; }
+  .stat-pill .val.money { color: var(--green); }
+  .stat-pill .val.hp { color: var(--red); }
+  .stat-pill .val.wanted { color: var(--yellow); }
+  .stat-pill .val.bag { color: var(--blue); }
+  #topbar .spacer { flex: 1; }
+
+  .nav-btn {
+    background: var(--card);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    font-size: 11px; font-weight: 800;
+    padding: 7px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all .15s;
+  }
+  .nav-btn:hover { border-color: var(--yellow); color: var(--text); }
+  .nav-btn.active { background: var(--yellow); color: #000; border-color: var(--yellow); }
+
+  #content { flex: 1; overflow: hidden; position: relative; }
+  .page {
+    position: absolute; inset: 0;
+    display: none; overflow-y: auto;
+    padding: 20px 24px;
+  }
+  .page.active { display: block; }
+
+  .page-title {
+    font-size: 22px; font-weight: 900; letter-spacing: 2px;
+    color: var(--yellow); text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .page-sub {
+    color: var(--muted); font-size: 12px; margin-bottom: 16px;
+  }
+
+  .building-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 14px;
+  }
+  .building-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .building-card:hover { border-color: var(--yellow); transform: translateY(-3px); }
+  .building-card .b-name { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+  .building-card .b-district { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .building-card .b-info { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .building-card .b-risk { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-top: 8px; }
+  .risk-low { background: rgba(46,204,113,.2); color: var(--green); }
+  .risk-mid { background: rgba(245,185,66,.2); color: var(--yellow); }
+  .risk-high { background: rgba(231,76,60,.2); color: var(--red); }
+
+  #heist-scene {
+    display: none;
+    flex-direction: column;
+    height: 100%;
+    padding: 16px;
+  }
+  #heist-scene.active { display: flex; }
+
+  .heist-header {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 12px;
+  }
+  .heist-header .back-btn {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); padding: 8px 14px; border-radius: 6px;
+    cursor: pointer; font-weight: 700;
+  }
+  .heist-header .back-btn:hover { border-color: var(--yellow); color: var(--text); }
+  .heist-header .h-title { font-size: 18px; font-weight: 900; color: var(--yellow); }
+
+  .heist-body {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+  }
+  .shelves-area {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .shelf {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .shelf .shelf-title {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .shelf .items {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    min-height: 40px;
+  }
+  .loot-item {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: grab;
+    transition: all .1s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .loot-item:hover { border-color: var(--yellow); }
+  .loot-item.dragging { opacity: .5; }
+  .loot-item .price { color: var(--green); font-size: 10px; }
+
+  .inventory-area {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+  }
+  .inv-title {
+    font-size: 13px; font-weight: 800; color: var(--yellow);
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .inv-slots {
+    flex: 1;
+    background: var(--card);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    align-content: flex-start;
+    min-height: 100px;
+  }
+  .inv-slot {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+  .inv-info {
+    margin-top: 8px;
+    font-size: 11px; color: var(--muted);
+  }
+  .inv-info .total { color: var(--green); font-weight: 800; font-size: 14px; }
+
+  .heist-actions {
+    margin-top: 10px;
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .btn {
+    background: var(--yellow); color: #000;
+    border: none; border-radius: 6px;
+    padding: 9px 16px; font-weight: 800; font-size: 12px;
+    cursor: pointer; text-transform: uppercase;
+  }
+  .btn:hover { background: #ffc857; }
+  .btn.red { background: var(--red); color: #fff; }
+  .btn.red:hover { background: #c0392b; }
+  .btn.green { background: var(--green); color: #000; }
+  .btn.green:hover { background: #27ae60; }
+  .btn.blue { background: var(--blue); color: #fff; }
+  .btn.blue:hover { background: #2980b9; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  #shootout-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.85);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 40px;
+  }
+  #shootout-overlay.active { display: flex; }
+  .shootout-box {
+    background: var(--panel);
+    border: 3px solid var(--red);
+    border-radius: 12px;
+    padding: 28px;
+    max-width: 520px;
+    width: 100%;
+    text-align: center;
+  }
+  .shootout-box h2 { color: var(--red); font-size: 22px; margin-bottom: 10px; }
+  .shootout-box p { color: var(--muted); margin-bottom: 14px; font-size: 13px; }
+  .shootout-box .enemy-info { color: var(--yellow); font-size: 13px; margin-bottom: 14px; }
+  .shootout-actions { display: flex; gap: 10px; justify-content: center; }
+
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .shop-item {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .shop-item .s-name { font-size: 14px; font-weight: 800; }
+  .shop-item .s-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .shop-item .s-price { color: var(--green); font-weight: 800; font-size: 15px; }
+  .shop-item .s-buy {
+    background: var(--yellow); color: #000; border: none;
+    border-radius: 4px; padding: 6px 10px; font-weight: 700; font-size: 11px;
+    cursor: pointer; margin-top: 4px;
+  }
+  .shop-item .s-buy:hover { background: #ffc857; }
+  .shop-item .s-buy:disabled { opacity: .4; cursor: not-allowed; }
+
+  .house-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .house-card .h-tier { color: var(--yellow); font-weight: 900; font-size: 17px; }
+  .house-card .h-desc { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  .house-card .h-price { color: var(--green); font-weight: 800; font-size: 15px; }
+
+  .car-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .car-card .c-name { font-weight: 800; font-size: 14px; }
+  .car-card .c-stats { font-size: 11px; color: var(--muted); }
+  .car-card .c-price { color: var(--green); font-weight: 800; font-size: 14px; }
+  .car-card .c-buy {
+    background: var(--yellow); color: #000; border: none;
+    border-radius: 4px; padding: 6px 12px; font-weight: 700; font-size: 11px; cursor: pointer;
+  }
+
+  .bank-panel {
+    background: var(--panel);
+    border: 2px solid var(--red);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .bank-panel h3 { color: var(--red); margin-bottom: 8px; font-size: 16px; }
+  .bank-panel .progress-bar {
+    height: 18px; background: var(--card); border-radius: 9px;
+    overflow: hidden; margin: 10px 0;
+  }
+  .bank-panel .progress-fill {
+    height: 100%; background: var(--yellow);
+    transition: width .3s;
+  }
+
+  #notifications {
+    position: fixed; top: 70px; right: 20px;
+    display: flex; flex-direction: column; gap: 6px;
+    z-index: 300;
+    pointer-events: none;
+  }
+  .notif {
+    background: var(--panel);
+    border-left: 4px solid var(--yellow);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(0,0,0,.5);
+    animation: slideIn .3s ease;
+    max-width: 320px;
+  }
+  .notif.red { border-left-color: var(--red); }
+  .notif.green { border-left-color: var(--green); }
+  .notif.blue { border-left-color: var(--blue); }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(40px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="topbar">
+    <div class="logo">ROB <span>RUN</span></div>
+    <div class="stat-pill"><div class="label">Деньги</div><div class="val money">$<span id="ui-money">0</span></div></div>
+    <div class="stat-pill"><div class="label">HP</div><div class="val hp"><span id="ui-hp">100</span></div></div>
+    <div class="stat-pill"><div class="label">Розыск</div><div class="val wanted" id="ui-wanted">0</div></div>
+    <div class="stat-pill"><div class="label">Сумка</div><div class="val bag">$<span id="ui-bag">0</span></div></div>
+    <div class="spacer"></div>
+    <button class="nav-btn active" data-page="heists">Ограбления</button>
+    <button class="nav-btn" data-page="guns">Оружейный</button>
+    <button class="nav-btn" data-page="fence">Барыга</button>
+    <button class="nav-btn" data-page="lenny">Мотель Ленни</button>
+    <button class="nav-btn" data-page="house">Дом</button>
+    <button class="nav-btn" data-page="cars">Машины</button>
+    <button class="nav-btn" data-page="bank">Банк</button>
+  </div>
+
+  <div id="content">
+    <div class="page active" id="page-heists">
+      <div class="page-title">Выбери цель</div>
+      <div class="building-grid" id="building-grid"></div>
+    </div>
+
+    <div class="page" id="page-heist-scene">
+      <div id="heist-scene">
+        <div class="heist-header">
+          <button class="back-btn" id="heist-back">← Назад</button>
+          <div class="h-title" id="heist-title">Винный магазин</div>
+          <div style="flex:1"></div>
+          <div class="stat-pill"><div class="label">Добыча</div><div class="val money">$<span id="heist-total">0</span></div></div>
+        </div>
+        <div class="heist-body">
+          <div class="shelves-area" id="shelves-area"></div>
+          <div class="inventory-area">
+            <div class="inv-title">Сумка (краденое)</div>
+            <div class="inv-slots" id="inv-slots"></div>
+            <div class="inv-info">
+              Слотов: <span id="inv-count">0</span> / <span id="inv-max">12</span><br>
+              Стоимость: <span class="total">$<span id="inv-value">0</span></span>
+            </div>
+            <div class="heist-actions">
+              <button class="btn green" id="btn-finish-heist" disabled>Завершить ограбление</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-guns">
+      <div class="page-title">Оружейный магазин</div>
+      <p class="page-sub">Покупай оружие, броню, аптечки. Купленное идёт в инвентарь и снижает риск в перестрелках.</p>
+      <div class="shop-grid" id="guns-grid"></div>
+    </div>
+
+    <div class="page" id="page-fence">
+      <div class="page-title">Барыга — Скупщик краденого</div>
+      <p class="page-sub">Сдай краденое из сумки. Цена зависит от уровня известности.</p>
+      <div class="shop-grid" id="fence-grid"></div>
+    </div>
+
+    <div class="page" id="page-lenny">
+      <div class="page-title">Мотель Ленни</div>
+      <p class="page-sub">Документы на участок, инструменты, обмен на бур.</p>
+      <div class="shop-grid" id="lenny-grid"></div>
+    </div>
+
+    <div class="page" id="page-house">
+      <div class="page-title">Твой дом</div>
+      <div id="house-content"></div>
+    </div>
+
+    <div class="page" id="page-cars">
+      <div class="page-title">Автосалон (Чёрный рынок)</div>
+      <div id="cars-list"></div>
+    </div>
+
+    <div class="page" id="page-bank">
+      <div class="page-title">Банк Лути-Бей</div>
+      <div id="bank-content"></div>
+    </div>
+  </div>
+</div>
+
+<div id="shootout-overlay">
+  <div class="shootout-box">
+    <h2 id="shootout-title">ПЕРЕСТРЕЛКА!</h2>
+    <p id="shootout-desc">На тебя напали.</p>
+    <div class="enemy-info" id="shootout-enemy"></div>
+    <div class="shootout-actions">
+      <button class="btn red" id="shootout-fight">В бой!</button>
+      <button class="btn" id="shootout-flee">Бежать</button>
+    </div>
+  </div>
+</div>
+
+<div id="notifications"></div>
+
+<script>
+const WEAPONS = [
+  { id: "kl545", name: "KL-545", dmg: 15, rpm: 600, mag: 30, price: 15000, type: "weapon", desc: "Лучший первый выбор. 15 урона, 600 в/м." },
+  { id: "rc556", name: "RC 5.56 Mk3", dmg: 16, rpm: 667, mag: 50, price: 32000, type: "weapon", desc: "16 урона, 667 в/м, магазин 50." },
+  { id: "starh", name: "STAR-H Mk3", dmg: 21, rpm: 500, mag: 40, price: 45000, type: "weapon", desc: "21 урона, 500 в/м, магазин 40." },
+  { id: "pdw90", name: "PDW90 Mk3", dmg: 13, rpm: 857, mag: 50, price: 38000, type: "weapon", desc: "13 урона, 857 в/м, магазин 50." },
+  { id: "reaper", name: "SR Reaper Mk3", dmg: 20, rpm: 700, mag: 40, price: 120000, type: "weapon", desc: "20 урона, 700 в/м. Дорогой, но мощный." },
+  { id: "tag12", name: "TAG-12K Mk3", dmg: 72, rpm: 240, mag: 8, price: 110000, type: "weapon", desc: "Дробовик: 8 дробин по 9 урона. 72 урона в упор." },
+  { id: "harris", name: "Harris 500 Mk3", dmg: 63, rpm: 120, mag: 7, price: 3500, type: "weapon", desc: "Дешёвый дробовик. 7 дробин по 9 урона." },
+  { id: "lbr44", name: "LBR-44", dmg: 34, rpm: 200, mag: 6, price: 8000, type: "weapon", desc: "Револьвер. 34 урона, 6 патронов." },
+  { id: "dp9", name: "DP-9", dmg: 18, rpm: 333, mag: 14, price: 12000, type: "weapon", desc: "Пистолет-пулемёт. 18 урона, 14 патронов." },
+];
+
+const GEAR = [
+  { id: "armor", name: "Броня", price: 25000, type: "armor", desc: "Снижает урон в перестрелке." },
+  { id: "plate", name: "Пластина для брони", price: 8000, type: "plate", desc: "Дополнительная защита." },
+  { id: "medkit", name: "Аптечка", price: 5000, type: "medkit", desc: "Восстанавливает HP." },
+];
+
+const CARS = [
+  { id: "van", name: "Longhorn Van", price: 180000, speed: 76, accel: 20, cargo: 6, desc: "Рабочая лошадка. Много места для лута." },
+  { id: "tensa", name: "Fukurou Tensa", price: 200000, speed: 84, accel: 40, cargo: 1, desc: "Быстрее фургона, но мало места." },
+  { id: "titan", name: "Longhorn Titan", price: 900000, speed: 88, accel: 45, cargo: 6, desc: "Тяжёлый фургон. Скорость и вместимость." },
+  { id: "royale", name: "Royal E", price: 1000000, speed: 91, accel: 70, cargo: 18, desc: "Седан. 18 слотов в багажнике." },
+  { id: "royalj", name: "Royal J", price: 4000000, speed: 90, accel: 85, cargo: 10, desc: "Дорогой, но разгоняется мгновенно." },
+  { id: "wild", name: "Longhorn Wild", price: 4500000, speed: 95, accel: 60, cargo: 1, desc: "Для гонок, не для лута." },
+  { id: "buletti", name: "Buletti Soltempra", price: 10000000, speed: 110, accel: 95, cargo: 1, desc: "Самая быстрая машина в игре." },
+];
+
+const BUILDINGS = [
+  { id: "wine", name: "Винный магазин", district: "Даунтаун", risk: "low", riskText: "НИЗКИЙ", shelves: 3, lootPerShelf: 4, minLootValue: 8000, maxLootValue: 25000 },
+  { id: "minimarket", name: "Минимаркет", district: "Даунтаун", risk: "low", riskText: "НИЗКИЙ", shelves: 3, lootPerShelf: 4, minLootValue: 8000, maxLootValue: 25000 },
+  { id: "pharmacy", name: "Аптека", district: "Санни-Бич", risk: "low", riskText: "НИЗКИЙ", shelves: 3, lootPerShelf: 3, minLootValue: 10000, maxLootValue: 30000 },
+  { id: "gunshop", name: "Оружейный магазин", district: "Даунтаун", risk: "mid", riskText: "СРЕДНИЙ", shelves: 2, lootPerShelf: 3, minLootValue: 15000, maxLootValue: 45000 },
+  { id: "jewelry", name: "Ювелирный магазин", district: "Санни-Бич", risk: "mid", riskText: "СРЕДНИЙ", shelves: 2, lootPerShelf: 3, minLootValue: 25000, maxLootValue: 120000 },
+  { id: "gas", name: "Автозаправка", district: "Даунтаун", risk: "mid", riskText: "СРЕДНИЙ", shelves: 3, lootPerShelf: 4, minLootValue: 18000, maxLootValue: 53000 },
+  { id: "grand", name: "Гранд-отель", district: "Санни-Бич", risk: "high", riskText: "ВЫСОКИЙ", shelves: 4, lootPerShelf: 4, minLootValue: 100000, maxLootValue: 500000 },
+  { id: "gallery", name: "Арт-галерея", district: "Парксайд", risk: "high", riskText: "ВЫСОКИЙ", shelves: 2, lootPerShelf: 3, minLootValue: 80000, maxLootValue: 400000 },
+  { id: "cottage", name: "Коттедж №3", district: "Лорэйн-Хиллз", risk: "low", riskText: "НИЗКИЙ", shelves: 3, lootPerShelf: 4, minLootValue: 40000, maxLootValue: 80000 },
+];
+
+const state = {
+  money: 0,
+  hp: 100,
+  wanted: 0,
+  notoriety: 1,
+  inventory: [],   // купленное/залутанное с грабителей — твоё
+  bag: [],         // краденое из зданий — сдавать Барыге
+  currentHeist: null,
+  ownedTools: { drill: false, miniDrill: false, idCard: false },
+  ownedHouse: { tier: 0, hasPlot: false },
+  ownedCars: [],
+  bankDrilling: false,
+  bankProgress: 0,
+};
+
+function $(id) { return document.getElementById(id); }
+
+function notify(text, type = "") {
+  const el = document.createElement("div");
+  el.className = "notif " + type;
+  el.textContent = text;
+  $("notifications").appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function updateUI() {
+  $("ui-money").textContent = Math.floor(state.money);
+  $("ui-hp").textContent = state.hp;
+  $("ui-wanted").textContent = state.wanted;
+  const bagValue = state.bag.reduce((s, i) => s + i.value, 0);
+  $("ui-bag").textContent = Math.floor(bagValue);
+}
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    const page = $("page-" + btn.dataset.page);
+    if (page) page.classList.add("active");
+    if (btn.dataset.page === "guns") renderGuns();
+    if (btn.dataset.page === "fence") renderFence();
+    if (btn.dataset.page === "lenny") renderLenny();
+    if (btn.dataset.page === "house") renderHouse();
+    if (btn.dataset.page === "cars") renderCars();
+    if (btn.dataset.page === "bank") renderBank();
+  });
+});
+
+function renderBuildings() {
+  const grid = $("building-grid");
+  grid.innerHTML = "";
+  BUILDINGS.forEach(b => {
+    const card = document.createElement("div");
+    card.className = "building-card";
+    card.innerHTML = `
+      <div class="b-name">${b.name}</div>
+      <div class="b-district">${b.district}</div>
+      <div class="b-info">Полок: ${b.shelves} · Добыча: $${b.minLootValue.toLocaleString()} – $${b.maxLootValue.toLocaleString()}</div>
+      <div class="b-risk risk-${b.risk}">Риск: ${b.riskText}</div>
+    `;
+    card.addEventListener("click", () => startHeist(b));
+    grid.appendChild(card);
+  });
+}
+
+function startHeist(building) {
+  const shelves = [];
+  const minV = Math.round(building.minLootValue / building.shelves);
+  const maxV = Math.round(building.maxLootValue / building.shelves);
+
+  for (let i = 0; i < building.shelves; i++) {
+    const items = [];
+    const count = rand(2, building.lootPerShelf);
+    for (let j = 0; j < count; j++) {
+      const value = rand(minV, maxV);
+      const names = ["Наличные", "Товар", "Ценности", "Электроника", "Алкоголь", "Бижутерия", "Картина", "Золото"];
+      items.push({
+        id: "loot_" + i + "_" + j,
+        name: names[rand(0, names.length - 1)],
+        value: value,
+        shelf: i,
+      });
+    }
+    shelves.push({ id: i, items });
+  }
+
+  state.currentHeist = {
+    building,
+    shelves,
+    inv: [],
+    invMax: 12,
+    finished: false,
+    shelvesDone: 0,
+  };
+
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  $("page-heist-scene").classList.add("active");
+  $("heist-scene").classList.add("active");
+  $("heist-title").textContent = building.name;
+  renderHeistScene();
+}
+
+function renderHeistScene() {
+  const h = state.currentHeist;
+  if (!h) return;
+
+  const shelvesArea = $("shelves-area");
+  shelvesArea.innerHTML = "";
+  h.shelves.forEach(shelf => {
+    const shelfEl = document.createElement("div");
+    shelfEl.className = "shelf";
+    shelfEl.innerHTML = `<div class="shelf-title">Полка ${shelf.id + 1}</div><div class="items" data-shelf="${shelf.id}"></div>`;
+    const itemsEl = shelfEl.querySelector(".items");
+    shelf.items.forEach(item => {
+      if (item.taken) return;
+      const itemEl = document.createElement("div");
+      itemEl.className = "loot-item";
+      itemEl.draggable = true;
+      itemEl.dataset.itemId = item.id;
+      itemEl.innerHTML = `${item.name} <span class="price">$${item.value.toLocaleString()}</span>`;
+      itemEl.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/plain", item.id);
+        itemEl.classList.add("dragging");
+      });
+      itemEl.addEventListener("dragend", () => itemEl.classList.remove("dragging"));
+      itemsEl.appendChild(itemEl);
+    });
+    shelvesArea.appendChild(shelfEl);
+  });
+
+  const invSlots = $("inv-slots");
+  invSlots.innerHTML = "";
+  h.inv.forEach(item => {
+    const el = document.createElement("div");
+    el.className = "inv-slot";
+    el.textContent = `${item.name} ($${item.value.toLocaleString()})`;
+    invSlots.appendChild(el);
+  });
+
+  invSlots.ondragover = (e) => e.preventDefault();
+  invSlots.ondrop = (e) => {
+    e.preventDefault();
+    const itemId = e.dataTransfer.getData("text/plain");
+    takeItem(itemId);
+  };
+
+  $("inv-count").textContent = h.inv.length;
+  $("inv-max").textContent = h.invMax;
+  const totalValue = Math.floor(h.inv.reduce((s, i) => s + i.value, 0));
+  $("inv-value").textContent = totalValue.toLocaleString();
+  $("heist-total").textContent = totalValue.toLocaleString();
+
+  const btnFinish = $("btn-finish-heist");
+  btnFinish.disabled = h.inv.length === 0;
+  btnFinish.onclick = finishHeist;
+}
+
+function takeItem(itemId) {
+  const h = state.currentHeist;
+  if (!h || h.finished) return;
+  if (h.inv.length >= h.invMax) {
+    notify("Сумка полна!", "red");
+    return;
+  }
+
+  for (const shelf of h.shelves) {
+    const idx = shelf.items.findIndex(i => i.id === itemId);
+    if (idx >= 0 && !shelf.items[idx].taken) {
+      shelf.items[idx].taken = true;
+      h.inv.push(shelf.items[idx]);
+      h.shelvesDone++;
+      renderHeistScene();
+      return;
+    }
+  }
+}
+
+function finishHeist() {
+  const h = state.currentHeist;
+  if (!h) return;
+
+  const totalValue = Math.floor(h.inv.reduce((s, i) => s + i.value, 0));
+  h.finished = true;
+
+  // Переносим сумку в state.bag — краденое, сдавать Барыге
+  for (const item of h.inv) {
+    state.bag.push(item);
+  }
+
+  const riskRoll = Math.random();
+  let riskChance = 0.3;
+  if (h.building.risk === "mid") riskChance = 0.45;
+  if (h.building.risk === "high") riskChance = 0.65;
+
+  const hasWeapon = state.inventory.some(i => i.type === "weapon");
+  if (hasWeapon) riskChance *= 0.7;
+
+  if (riskRoll < riskChance) {
+    const isPolice = Math.random() < 0.6;
+    showShootout(isPolice, h);
+    return;
+  }
+
+  state.wanted = Math.min(3, state.wanted + 1);
+  state.notoriety = Math.min(5, state.notoriety + (totalValue > 50000 ? 2 : 1));
+  updateUI();
+  notify(`Ограбление успешно! Лут в сумке: $${totalValue.toLocaleString()}`, "green");
+  exitHeist();
+}
+
+function exitHeist() {
+  state.currentHeist = null;
+  $("heist-scene").classList.remove("active");
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  $("page-heists").classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.querySelector('.nav-btn[data-page="heists"]').classList.add("active");
+  renderBuildings();
+  updateUI();
+}
+
+let currentShootout = null;
+
+function showShootout(isPolice, heist) {
+  currentShootout = { isPolice, heist };
+  $("shootout-overlay").classList.add("active");
+
+  if (isPolice) {
+    $("shootout-title").textContent = "ПОЛИЦИЯ АТАКУЕТ!";
+    $("shootout-desc").textContent = "Копы приехали на сигнал. Приготовься к бою.";
+    $("shootout-enemy").textContent = "Враги: Полицейские (2-3 чел.)";
+  } else {
+    $("shootout-title").textContent = "ГРАБИТЕЛИ АТАКУЮТ!";
+    $("shootout-desc").textContent = "Другие бандиты хотят твой лут.";
+    $("shootout-enemy").textContent = "Враги: Грабители (1-2 чел.)";
+  }
+}
+
+$("shootout-fight").addEventListener("click", () => {
+  const s = currentShootout;
+  if (!s) return;
+  $("shootout-overlay").classList.remove("active");
+
+  const weapon = state.inventory.find(i => i.type === "weapon");
+  const hasWeapon = !!weapon;
+  const playerPower = hasWeapon ? weapon.dmg : 10;
+
+  if (s.isPolice) {
+    const enemyPower = 25;
+    if (playerPower >= enemyPower || Math.random() < 0.4) {
+      state.hp = Math.max(0, state.hp - rand(10, 30));
+      notify("Ты отбился от полиции!", "green");
+      if (Math.random() < 0.5) {
+        state.inventory.push({ type: "armor", name: "Броня", value: 5000 });
+        notify("Забрал броню с копа.", "blue");
+      }
+      finishHeistSuccess(s.heist);
+    } else {
+      state.hp = 0;
+      state.bag = [];
+      notify("Ты погиб в перестрелке. Сумка потеряна.", "red");
+      resetAfterDeath();
+    }
+  } else {
+    const enemyPower = 20;
+    if (playerPower >= enemyPower || Math.random() < 0.5) {
+      state.hp = Math.max(0, state.hp - rand(5, 20));
+      notify("Ты убил грабителя!", "green");
+      const drops = ["Пистолет", "Броня", "Аптечка", "Пластина для брони"];
+      const drop = drops[rand(0, drops.length - 1)];
+      state.inventory.push({ type: "loot", name: drop, value: rand(3000, 15000) });
+      notify(`Забрал: ${drop}`, "blue");
+      finishHeistSuccess(s.heist);
+    } else {
+      state.hp = 0;
+      state.bag = [];
+      notify("Грабители убили тебя. Сумка потеряна.", "red");
+      resetAfterDeath();
+    }
+  }
+});
+
+$("shootout-flee").addEventListener("click", () => {
+  $("shootout-overlay").classList.remove("active");
+  if (Math.random() < 0.5) {
+    notify("Ты сбежал!", "green");
+    finishHeistSuccess(currentShootout.heist);
+  } else {
+    state.hp = 0;
+    state.bag = [];
+    notify("Не удалось сбежать. Ты погиб.", "red");
+    resetAfterDeath();
+  }
+});
+
+function finishHeistSuccess(heist) {
+  const totalValue = Math.floor(heist.inv.reduce((s, i) => s + i.value, 0));
+  state.wanted = Math.min(3, state.wanted + 1);
+  state.notoriety = Math.min(5, state.notoriety + (totalValue > 50000 ? 2 : 1));
+  updateUI();
+  notify(`Ограбление успешно! Лут в сумке: $${totalValue.toLocaleString()}`, "green");
+  exitHeist();
+}
+
+function resetAfterDeath() {
+  state.hp = 100;
+  state.money = Math.floor(state.money * 0.5);
+  state.wanted = 0;
+  state.bag = [];
+  state.currentHeist = null;
+  updateUI();
+  exitHeist();
+}
+
+$("heist-back").addEventListener("click", () => {
+  if (state.currentHeist) {
+    if (confirm("Выйти из ограбления? Лут будет потерян.")) {
+      exitHeist();
+    }
+  }
+});
+
+function renderGuns() {
+  const grid = $("guns-grid");
+  grid.innerHTML = "";
+
+  WEAPONS.forEach(w => {
+    const owned = state.inventory.some(i => i.name === w.name && i.type === "weapon");
+    const card = document.createElement("div");
+    card.className = "shop-item";
+    card.innerHTML = `
+      <div class="s-name">${w.name}</div>
+      <div class="s-desc">${w.desc}</div>
+      <div class="s-price">$${w.price.toLocaleString()}</div>
+      <button class="s-buy" ${owned ? "disabled" : ""}>${owned ? "Куплено" : "Купить"}</button>
+    `;
+    card.querySelector(".s-buy").addEventListener("click", () => {
+      if (state.money < w.price) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= w.price;
+      state.inventory.push({ type: "weapon", name: w.name, dmg: w.dmg, value: w.price });
+      updateUI();
+      notify(`Куплено оружие: ${w.name}`, "green");
+      renderGuns();
+    });
+    grid.appendChild(card);
+  });
+
+  GEAR.forEach(g => {
+    const card = document.createElement("div");
+    card.className = "shop-item";
+    card.innerHTML = `
+      <div class="s-name">${g.name}</div>
+      <div class="s-desc">${g.desc}</div>
+      <div class="s-price">$${g.price.toLocaleString()}</div>
+      <button class="s-buy">Купить</button>
+    `;
+    card.querySelector(".s-buy").addEventListener("click", () => {
+      if (state.money < g.price) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= g.price;
+      state.inventory.push({ type: g.type, name: g.name, value: g.price });
+      updateUI();
+      notify(`Куплено: ${g.name}`, "green");
+      if (g.type === "medkit") {
+        state.hp = Math.min(100, state.hp + 40);
+        updateUI();
+      }
+      renderGuns();
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderFence() {
+  const grid = $("fence-grid");
+  grid.innerHTML = "";
+
+  if (state.bag.length === 0) {
+    grid.innerHTML = "<p style='color:var(--muted)'>Сумка пуста. Иди грабить!</p>";
+    return;
+  }
+
+  // Кнопка продать всё
+  const allCard = document.createElement("div");
+  allCard.className = "shop-item";
+  const totalPrice = Math.floor(state.bag.reduce((s, i) => s + i.value * (1 + (state.notoriety - 1) * 0.1), 0));
+  allCard.innerHTML = `
+    <div class="s-name">Продать всё из сумки</div>
+    <div class="s-price">$${totalPrice.toLocaleString()}</div>
+    <button class="s-buy">Продать всё</button>
+  `;
+  allCard.querySelector(".s-buy").addEventListener("click", () => {
+    state.money += totalPrice;
+    state.bag = [];
+    updateUI();
+    notify(`Сдал всю сумку за $${totalPrice.toLocaleString()}`, "green");
+    renderFence();
+  });
+  grid.appendChild(allCard);
+
+  state.bag.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "shop-item";
+    const price = Math.floor(item.value * (1 + (state.notoriety - 1) * 0.1));
+    card.innerHTML = `
+      <div class="s-name">${item.name}</div>
+      <div class="s-price">$${price.toLocaleString()}</div>
+      <button class="s-buy">Продать</button>
+    `;
+    card.querySelector(".s-buy").addEventListener("click", () => {
+      const realIdx = state.bag.indexOf(item);
+      if (realIdx >= 0) {
+        state.bag.splice(realIdx, 1);
+        state.money += price;
+        updateUI();
+        notify(`Продано: ${item.name} за $${price.toLocaleString()}`, "green");
+        renderFence();
+      }
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderLenny() {
+  const grid = $("lenny-grid");
+  grid.innerHTML = "";
+
+  const items = [
+    { id: "plot_doc", name: "Документ на участок", price: 100000, desc: "Нужен для покупки дома." },
+    { id: "drill", name: "Бур (легендарный)", price: 50000, desc: "Для ограбления банка." },
+    { id: "mini_drill", name: "Мини-бур", price: 18000, desc: "Для вскрытия сейфов внутри хранилища." },
+    { id: "id_card", name: "ID Card", price: 0, desc: "Для золотохранилища." },
+  ];
+
+  items.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "shop-item";
+    const owned = item.id === "drill" ? state.ownedTools.drill :
+                  item.id === "mini_drill" ? state.ownedTools.miniDrill :
+                  item.id === "id_card" ? state.ownedTools.idCard :
+                  state.ownedHouse.hasPlot;
+    card.innerHTML = `
+      <div class="s-name">${item.name}</div>
+      <div class="s-desc">${item.desc}</div>
+      <div class="s-price">${item.price > 0 ? "$" + item.price.toLocaleString() : "Обмен"}</div>
+      <button class="s-buy" ${owned ? "disabled" : ""}>${owned ? "Куплено" : (item.price > 0 ? "Купить" : "Обменять")}</button>
+    `;
+    card.querySelector(".s-buy").addEventListener("click", () => {
+      if (item.id === "plot_doc") {
+        if (state.money < item.price) { notify("Недостаточно денег!", "red"); return; }
+        state.money -= item.price;
+        state.ownedHouse.hasPlot = true;
+        updateUI();
+        notify("Документ на участок куплен!", "green");
+        renderLenny();
+      } else if (item.id === "drill") {
+        if (state.money < item.price) { notify("Недостаточно денег!", "red"); return; }
+        state.money -= item.price;
+        state.ownedTools.drill = true;
+        updateUI();
+        notify("Бур получен!", "green");
+        renderLenny();
+      } else if (item.id === "mini_drill") {
+        if (state.money < item.price) { notify("Недостаточно денег!", "red"); return; }
+        state.money -= item.price;
+        state.ownedTools.miniDrill = true;
+        updateUI();
+        notify("Мини-бур куплен!", "green");
+        renderLenny();
+      } else if (item.id === "id_card") {
+        state.ownedTools.idCard = true;
+        notify("ID Card получена!", "green");
+        renderLenny();
+      }
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderHouse() {
+  const content = $("house-content");
+  if (!state.ownedHouse.hasPlot) {
+    content.innerHTML = "<p style='color:var(--muted)'>У тебя нет участка. Купи документ в Мотеле Ленни.</p>";
+    return;
+  }
+
+  if (state.ownedHouse.tier === 0) {
+    content.innerHTML = `
+      <div class="house-card">
+        <div class="h-tier">Участок есть!</div>
+        <div class="h-desc">Ты купил документ. Осталось выбрать дом.</div>
+        <div class="h-price">Дом Tier 1: $50,000</div>
+        <button class="btn" id="buy-house-t1">Купить дом Tier 1</button>
+      </div>
+    `;
+    $("buy-house-t1").addEventListener("click", () => {
+      if (state.money < 50000) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= 50000;
+      state.ownedHouse.tier = 1;
+      updateUI();
+      notify("Дом Tier 1 куплен!", "green");
+      renderHouse();
+    });
+  } else if (state.ownedHouse.tier === 1) {
+    content.innerHTML = `
+      <div class="house-card">
+        <div class="h-tier">Дом Tier 1</div>
+        <div class="h-desc">Твоя первая база.</div>
+        <div class="h-price">Улучшение до Tier 2: $150,000</div>
+        <button class="btn" id="upgrade-house-t2">Улучшить до Tier 2</button>
+      </div>
+    `;
+    $("upgrade-house-t2").addEventListener("click", () => {
+      if (state.money < 150000) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= 150000;
+      state.ownedHouse.tier = 2;
+      updateUI();
+      notify("Дом улучшен до Tier 2!", "green");
+      renderHouse();
+    });
+  } else if (state.ownedHouse.tier === 2) {
+    content.innerHTML = `
+      <div class="house-card">
+        <div class="h-tier">Дом Tier 2</div>
+        <div class="h-desc">Улучшенная база.</div>
+        <div class="h-price">Улучшение до Tier 3: $400,000</div>
+        <button class="btn" id="upgrade-house-t3">Улучшить до Tier 3</button>
+      </div>
+    `;
+    $("upgrade-house-t3").addEventListener("click", () => {
+      if (state.money < 400000) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= 400000;
+      state.ownedHouse.tier = 3;
+      updateUI();
+      notify("Дом улучшен до Tier 3!", "green");
+      renderHouse();
+    });
+  } else {
+    content.innerHTML = `
+      <div class="house-card">
+        <div class="h-tier">Дом Tier 3 (Максимум)</div>
+        <div class="h-desc">Твоя крепость.</div>
+      </div>
+    `;
+  }
+}
+
+function renderCars() {
+  const list = $("cars-list");
+  list.innerHTML = "";
+  CARS.forEach(car => {
+    const owned = state.ownedCars.includes(car.id);
+    const card = document.createElement("div");
+    card.className = "car-card";
+    card.innerHTML = `
+      <div>
+        <div class="c-name">${car.name}</div>
+        <div class="c-stats">Скорость: ${car.speed} км/ч · Разгон: ${car.accel} · Мест: ${car.cargo}</div>
+        <div class="c-stats" style="color:var(--muted)">${car.desc}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="c-price">$${car.price.toLocaleString()}</div>
+        <button class="c-buy" ${owned ? "disabled" : ""}>${owned ? "Куплено" : "Купить"}</button>
+      </div>
+    `;
+    card.querySelector(".c-buy").addEventListener("click", () => {
+      if (state.money < car.price) { notify("Недостаточно денег!", "red"); return; }
+      state.money -= car.price;
+      state.ownedCars.push(car.id);
+      updateUI();
+      notify(`Куплена машина: ${car.name}!`, "green");
+      renderCars();
+    });
+    list.appendChild(card);
+  });
+}
+
+function renderBank() {
+  const content = $("bank-content");
+  if (!state.ownedTools.drill) {
+    content.innerHTML = `
+      <div class="bank-panel">
+        <h3>Ограбление банка недоступно</h3>
+        <p style="color:var(--muted)">Нужен Бур (легендарный инструмент). Купи его в Мотеле Ленни за $50,000.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.bankDrilling) {
+    content.innerHTML = `
+      <div class="bank-panel">
+        <h3>Бурение хранилища...</h3>
+        <div class="progress-bar"><div class="progress-fill" style="width:${state.bankProgress}%"></div></div>
+        <p style="color:var(--muted)">Прогресс: ${state.bankProgress}%</p>
+        <p style="color:var(--red);font-weight:700">ВНИМАНИЕ: Оповещение на весь сервер! Полиция и грабители уже едут!</p>
+      </div>
+    `;
+    return;
+  }
+
+  content.innerHTML = `
+    <div class="bank-panel">
+      <h3>Банк Лути-Бей</h3>
+      <p style="color:var(--muted)">Главное хранилище. 12 банковских ячеек, 3 больших сейфа, золотохранилище.</p>
+      <p style="color:var(--yellow);font-weight:700">Для вскрытия нужен Бур. После установки — оповещение на весь сервер!</p>
+      <button class="btn red" id="start-bank-heist">Установить бур и начать ограбление</button>
+    </div>
+  `;
+
+  $("start-bank-heist").addEventListener("click", () => {
+    state.bankDrilling = true;
+    state.bankProgress = 0;
+    notify("БУР УСТАНОВЛЕН! ОПОВЕЩЕНИЕ НА ВЕСЬ СЕРВЕР!", "red");
+    renderBank();
+
+    const interval = setInterval(() => {
+      state.bankProgress += 10;
+      renderBank();
+      if (state.bankProgress >= 100) {
+        clearInterval(interval);
+        state.bankDrilling = false;
+        state.bankProgress = 0;
+        const loot = rand(2000000, 3500000);
+        state.bag.push({ name: "Банковский куш", value: loot });
+        state.wanted = 3;
+        state.notoriety = 5;
+        updateUI();
+        notify(`БАНК ОГРАБЛЕН! +$${loot.toLocaleString()} в сумку`, "green");
+        renderBank();
+      }
+    }, 1000);
+  });
+}
+
+renderBuildings();
+updateUI();
+notify("Добро пожаловать в ROB RUN! Начни с ограбления винного магазина.", "blue");
+</script>
+</body>
+</html>
